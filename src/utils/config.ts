@@ -9,7 +9,7 @@ import { ConfigError } from "./errors";
 export interface Config {
   azure: {
     endpoint: string;
-    apiKey: string;
+    apiKey?: string;  // Optional - uses Azure AD auth if not provided
     deployment: string;
     apiVersion: string;
   };
@@ -153,11 +153,8 @@ export function validateConfig(config: Config): void {
       "Azure OpenAI endpoint is required. Set AZURE_OPENAI_ENDPOINT environment variable."
     );
   }
-  if (!config.azure.apiKey) {
-    throw new ConfigError(
-      "Azure OpenAI API key is required. Set AZURE_OPENAI_API_KEY environment variable."
-    );
-  }
+  // API key is optional - if not provided, Azure AD authentication will be used
+  // This requires the user to be logged in via 'az login'
 }
 
 export function clearConfigCache(): void {

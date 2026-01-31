@@ -1,15 +1,17 @@
 /**
  * Azure OpenAI Client - Wrapper for Azure OpenAI Responses API with streaming support
+ * Supports both API key and Azure AD (DefaultAzureCredential) authentication
  */
 
 import { AzureOpenAI } from "openai";
+import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity";
 import type { ChatChunk, ToolDefinition, Message } from "./types";
 import { log } from "../utils/logger";
 import { LLMError } from "../utils/errors";
 
 export interface LLMConfig {
   endpoint: string;
-  apiKey: string;
+  apiKey?: string;  // Optional - will use Azure AD if not provided
   deployment: string;
   apiVersion: string;
 }
@@ -21,15 +23,31 @@ export class AzureOpenAIClient {
   private baseDelay: number = 1000;
 
   constructor(config: LLMConfig) {
-    if (!config.endpoint || !config.apiKey) {
-      throw new LLMError("Azure OpenAI endpoint and API key are required");
+    if (!config.endpoint) {
+      throw new LLMError("Azure OpenAI endpoint is required");
     }
 
-    this.client = new AzureOpenAI({
-      endpoint: config.endpoint,
-      apiKey: config.apiKey,
-      apiVersion: config.apiVersion,
-    });
+    // Use Azure AD authentication if no API key provided
+    if (!config.apiKey) {
+      log.info("Using Azure AD authentication (DefaultAzureCredential)");
+      const credential = new DefaultAzureCredential();
+      const scope = "https://cognitiveservices.azure.com/.default";
+      const azureADTokenProvider = getBearerTokenProvider(credential, scope);
+
+      this.client = new AzureOpenAI({
+        endpoint: config.endpoint,
+        apiVersion: config.apiVersion,
+        azureADTokenProvider,
+      });
+    } else {
+      log.info("Using API key authentication");
+      this.client = new AzureOpenAI({
+        endpoint: config.endpoint,
+        apiKey: config.apiKey,
+        apiVersion: config.apiVersion,
+      });
+    }
+
     this.deployment = config.deployment;
   }
 
